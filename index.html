@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Jetting">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<title>Jetting Calculator</title>
+<style>
+:root{--bg:#0f1115;--card:#181b22;--card2:#20242d;--text:#f4f4f5;--muted:#a1a1aa;--accent:#ff4d00;--danger:#c0392b;--border:#2d3340}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{min-height:100%}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:linear-gradient(180deg,#0f1115 0%,#171923 100%);color:var(--text);padding:calc(18px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom))}
+.container{max-width:520px;margin:0 auto}
+h1{margin:10px 0 2px;font-size:30px;letter-spacing:-.5px}
+.subtitle{color:var(--muted);margin-bottom:18px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:16px;margin:14px 0;box-shadow:0 12px 30px rgba(0,0,0,.22)}
+h2{margin:0 0 12px;font-size:19px}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+input,select,button{width:100%;border-radius:12px;border:1px solid var(--border);padding:14px;font-size:16px}
+input,select{background:#0f1115;color:var(--text)}
+button{background:var(--accent);border:none;color:#fff;font-weight:800;margin-top:10px;cursor:pointer}
+button.secondary{background:var(--card2);color:var(--text);border:1px solid var(--border)}
+button.danger{background:var(--danger)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hidden{display:none!important}
+.profile-list{display:flex;flex-direction:column;gap:8px}
+.profile-item{background:var(--card2);border:1px solid var(--border);border-radius:14px;padding:12px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.profile-name{font-weight:800;overflow:hidden;text-overflow:ellipsis}
+.profile-actions{display:flex;gap:6px}
+.profile-actions button{width:auto;padding:8px 10px;margin:0;font-size:13px}
+.result-box{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
+.result{background:#0f1115;border:1px solid var(--border);border-radius:16px;padding:18px;text-align:center}
+.result .label{color:var(--muted);font-size:14px;margin-bottom:6px}
+.result .value{font-size:46px;line-height:1;font-weight:950}
+.small{color:var(--muted);font-size:13px;line-height:1.35}
+.ok{color:#58d68d;font-weight:700;margin-top:8px}
+.error{color:#ff7675;font-weight:700;margin-top:8px}
+@media(max-width:380px){.result .value{font-size:38px}.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Jetting Calculator</h1>
+  <div class="subtitle">Calculadora offline de carburación</div>
+
+  <div id="loginCard" class="card">
+    <h2>Acceso</h2>
+    <label>Contraseña</label>
+    <input id="password" type="password" placeholder="Introduce la contraseña" autocomplete="current-password">
+    <button onclick="login()">Entrar</button>
+    <div id="loginMsg" class="error"></div>
+  </div>
+
+  <div id="app" class="hidden">
+    <div class="card">
+      <h2>Cálculo</h2>
+      <label>Perfil de moto</label>
+      <select id="calcProfile"></select>
+
+      <div class="row">
+        <div>
+          <label>Presión atmosférica (hPa)</label>
+          <input id="pressure" type="number" inputmode="decimal" placeholder="Ej. 1015">
+        </div>
+        <div>
+          <label>Temperatura (°C)</label>
+          <input id="temperature" type="number" inputmode="decimal" placeholder="Ej. 10">
+        </div>
+      </div>
+
+      <label>Humedad (%)</label>
+      <input id="humidity" type="number" inputmode="decimal" placeholder="Ej. 20">
+
+      <button onclick="calculate()">Calcular</button>
+
+      <div id="results" class="hidden">
+        <div class="result-box">
+          <div class="result">
+            <div class="label">Chiclé alta</div>
+            <div id="mainResult" class="value">-</div>
+          </div>
+          <div class="result">
+            <div class="label">Chiclé baja</div>
+            <div id="pilotResult" class="value">-</div>
+          </div>
+        </div>
+        <button onclick="copyResults()">📋 Copiar alta y baja</button>
+        <div id="copyMsg" class="ok"></div>
+      </div>
+      <div id="calcMsg" class="error"></div>
+    </div>
+
+    <div class="card">
+      <h2>Perfiles</h2>
+      <div id="profileList" class="profile-list"></div>
+      <button class="secondary" onclick="newProfile()">+ Nuevo perfil</button>
+      <div class="small" style="margin-top:10px;">En la lista solo se muestra el nombre del perfil. Los chiclés base solo aparecen al crear o editar.</div>
+    </div>
+
+    <div id="profileEditor" class="card hidden">
+      <h2 id="editorTitle">Nuevo perfil</h2>
+      <input id="editingIndex" type="hidden">
+      <label>Nombre del perfil</label>
+      <input id="profileName" type="text" placeholder="Ej. YZ125 2025">
+      <label>Chiclé alta base</label>
+      <input id="mainBase" type="number" inputmode="decimal" placeholder="Ej. 178">
+      <label>Chiclé baja base</label>
+      <input id="pilotBase" type="number" inputmode="decimal" placeholder="Ej. 45">
+      <button onclick="saveProfile()">Guardar perfil</button>
+      <button class="secondary" onclick="cancelEdit()">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const PASSWORD="TeamCanMargens55!";
+let lastMain=null,lastPilot=null;
+function $(id){return document.getElementById(id)}
+
+if("serviceWorker" in navigator){
+  window.addEventListener("load",()=>navigator.serviceWorker.register("service-worker.js"));
+}
+
+function login(){
+ if($("password").value===PASSWORD){
+  localStorage.setItem("jetting_unlocked","1");
+  $("loginCard").classList.add("hidden");
+  $("app").classList.remove("hidden");
+  loadInitialProfiles();renderProfiles();
+ }else $("loginMsg").textContent="Contraseña incorrecta.";
+}
+window.addEventListener("load",()=>{
+ if(localStorage.getItem("jetting_unlocked")==="1"){
+  $("loginCard").classList.add("hidden");
+  $("app").classList.remove("hidden");
+  loadInitialProfiles();renderProfiles();
+ }
+});
+
+function getProfiles(){return JSON.parse(localStorage.getItem("jetting_profiles_v4")||"[]")}
+function setProfiles(p){localStorage.setItem("jetting_profiles_v4",JSON.stringify(p))}
+function loadInitialProfiles(){
+ if(getProfiles().length===0)setProfiles([{name:"Perfil 1",mainBase:178,pilotBase:45}]);
+}
+
+function renderProfiles(){
+ const profiles=getProfiles(),list=$("profileList"),select=$("calcProfile");
+ list.innerHTML="";select.innerHTML="";
+ profiles.forEach((p,i)=>{
+  const item=document.createElement("div");
+  item.className="profile-item";
+  item.innerHTML=`<div class="profile-name">${escapeHtml(p.name)}</div><div class="profile-actions"><button class="secondary" onclick="editProfile(${i})">Editar</button><button class="danger" onclick="deleteProfile(${i})">Borrar</button></div>`;
+  list.appendChild(item);
+  const opt=document.createElement("option");opt.value=i;opt.textContent=p.name;select.appendChild(opt);
+ });
+}
+
+function newProfile(){
+ $("editingIndex").value="";$("editorTitle").textContent="Nuevo perfil";
+ $("profileName").value="";$("mainBase").value="";$("pilotBase").value="";
+ $("profileEditor").classList.remove("hidden");
+}
+function editProfile(i){
+ const p=getProfiles()[i];
+ $("editingIndex").value=i;$("editorTitle").textContent="Editar perfil";
+ $("profileName").value=p.name;$("mainBase").value=p.mainBase;$("pilotBase").value=p.pilotBase;
+ $("profileEditor").classList.remove("hidden");
+}
+function cancelEdit(){$("profileEditor").classList.add("hidden")}
+function saveProfile(){
+ const name=$("profileName").value.trim();
+ const mainBase=parseFloat($("mainBase").value);
+ const pilotBase=parseFloat($("pilotBase").value);
+ if(!name||!isFinite(mainBase)||!isFinite(pilotBase)){alert("Rellena nombre, chiclé alta base y chiclé baja base.");return}
+ const profiles=getProfiles(),idx=$("editingIndex").value,data={name,mainBase,pilotBase};
+ if(idx==="")profiles.push(data);else profiles[parseInt(idx,10)]=data;
+ setProfiles(profiles);$("profileEditor").classList.add("hidden");renderProfiles();
+}
+function deleteProfile(i){
+ const profiles=getProfiles();
+ if(profiles.length<=1){alert("Debe quedar al menos un perfil.");return}
+ if(confirm("¿Borrar este perfil?")){profiles.splice(i,1);setProfiles(profiles);renderProfiles()}
+}
+
+function calculateFactor(hPa,T,H){
+ const A3=hPa/68.95;
+ const A4=A3*2.0345;
+ const A5=A4*25.4;
+ const E4=4.6033+0.31766*T+0.01286*Math.pow(T,2)+0.86772*Math.pow(10,-4)*Math.pow(T,3)+0.46478*Math.pow(10,-5)*Math.pow(T,4);
+ const E5=E4-0.5*(H-T)*A5/755;
+ const F6=749/(A5-E5)*Math.pow((T+273)/293,1/2);
+ return F6;
+}
+
+function calculate(){
+ $("calcMsg").textContent="";$("copyMsg").textContent="";
+ const profiles=getProfiles(),p=profiles[parseInt($("calcProfile").value,10)];
+ if(!p){$("calcMsg").textContent="Crea o selecciona un perfil.";return}
+ const hPa=parseFloat($("pressure").value),T=parseFloat($("temperature").value),H=parseFloat($("humidity").value);
+ if(!isFinite(hPa)||!isFinite(T)||!isFinite(H)){$("calcMsg").textContent="Introduce presión, temperatura y humedad.";return}
+ const f=calculateFactor(hPa,T,H);
+ lastMain=Math.round(f*p.mainBase);
+ lastPilot=Math.round(f*p.pilotBase);
+ $("mainResult").textContent=lastMain;$("pilotResult").textContent=lastPilot;$("results").classList.remove("hidden");
+}
+
+function copyResults(){
+ if(lastMain===null||lastPilot===null)return;
+ const txt=`Alta: ${lastMain}\nBaja: ${lastPilot}`;
+ if(navigator.clipboard&&window.isSecureContext){
+  navigator.clipboard.writeText(txt).then(()=>{$("copyMsg").textContent="Copiado.";}).catch(()=>fallbackCopy(txt));
+ }else fallbackCopy(txt);
+}
+function fallbackCopy(text){
+ const area=document.createElement("textarea");area.value=text;document.body.appendChild(area);area.select();
+ try{document.execCommand("copy");$("copyMsg").textContent="Copiado."}catch(e){$("copyMsg").textContent="No se ha podido copiar automáticamente."}
+ document.body.removeChild(area);
+}
+function escapeHtml(str){return String(str).replace(/[&<>"']/g,s=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[s]))}
+</script>
+</body>
+</html>
